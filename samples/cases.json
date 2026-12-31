@@ -1,0 +1,340 @@
+[
+  {
+    "title": "Create a task",
+    "explanation": "A task belongs to its creator, starts as todo and has medium priority.",
+    "steps": [
+      {
+        "request": "POST /api/auth/register",
+        "body": {
+          "name": "Meera",
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "save": {
+          "meera": "token"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "POST /api/tasks",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "body": {
+          "title": "Write report",
+          "dueDate": "2025-03-31"
+        },
+        "save": {
+          "task": "id"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "title": "Write report",
+            "status": "todo",
+            "priority": "medium",
+            "dueDate": "2025-03-31",
+            "assigneeId": null
+          }
+        }
+      },
+      {
+        "request": "GET /api/tasks/{{task}}",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "id": "{{task}}",
+            "title": "Write report"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Sign in with an email address in capital letters",
+    "explanation": "Email addresses ignore case.",
+    "steps": [
+      {
+        "request": "POST /api/auth/register",
+        "body": {
+          "name": "Meera",
+          "email": "Meera@Example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "user": {
+              "name": "Meera",
+              "email": "meera@example.com",
+              "role": "member"
+            }
+          }
+        }
+      },
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "MEERA@example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "user": {
+              "email": "meera@example.com"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "An unusable token",
+    "explanation": "Every token that cannot be used answers 401, never 500.",
+    "steps": [
+      {
+        "request": "GET /api/tasks",
+        "headers": {
+          "Authorization": "Bearer not-a-token"
+        },
+        "expect": {
+          "status": 401,
+          "body": {
+            "error": {
+              "code": "UNAUTHORIZED"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A task cannot skip a status",
+    "explanation": "It goes from todo to in_progress, and only then to done.",
+    "steps": [
+      {
+        "request": "POST /api/auth/register",
+        "body": {
+          "name": "Meera",
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "save": {
+          "meera": "token"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "POST /api/tasks",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "body": {
+          "title": "Write report"
+        },
+        "save": {
+          "task": "id"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "title": "Write report",
+            "status": "todo",
+            "priority": "medium"
+          }
+        }
+      },
+      {
+        "request": "PATCH /api/tasks/{{task}}/status",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "body": {
+          "status": "done"
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "INVALID_TRANSITION"
+            }
+          }
+        }
+      },
+      {
+        "request": "PATCH /api/tasks/{{task}}/status",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "body": {
+          "status": "in_progress"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "status": "in_progress"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Somebody else's task",
+    "explanation": "Ravi is neither the owner nor the assignee, so he may not delete the task or see it in his list.",
+    "steps": [
+      {
+        "request": "POST /api/auth/register",
+        "body": {
+          "name": "Meera",
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "meera@example.com",
+          "password": "long-enough"
+        },
+        "save": {
+          "meera": "token"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "POST /api/auth/register",
+        "body": {
+          "name": "Ravi",
+          "email": "ravi@example.com",
+          "password": "long-enough"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "ravi@example.com",
+          "password": "long-enough"
+        },
+        "save": {
+          "ravi": "token"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "POST /api/tasks",
+        "headers": {
+          "Authorization": "Bearer {{meera}}"
+        },
+        "body": {
+          "title": "Write report"
+        },
+        "save": {
+          "task": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "DELETE /api/tasks/{{task}}",
+        "headers": {
+          "Authorization": "Bearer {{ravi}}"
+        },
+        "expect": {
+          "status": 403,
+          "body": {
+            "error": {
+              "code": "FORBIDDEN"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/tasks",
+        "headers": {
+          "Authorization": "Bearer {{ravi}}"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": []
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "An administrator lists the users",
+    "explanation": "npm start creates this administrator.",
+    "steps": [
+      {
+        "request": "POST /api/auth/login",
+        "body": {
+          "email": "admin@example.com",
+          "password": "admin-password"
+        },
+        "save": {
+          "admin": "token"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "GET /api/admin/users",
+        "headers": {
+          "Authorization": "Bearer {{admin}}"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "email": "admin@example.com",
+                "role": "admin"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
